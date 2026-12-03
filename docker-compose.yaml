@@ -81,6 +81,7 @@ services:
       - ./system/streamline/public:/var/www/streamline:ro
       - ./system/hardin-resources/public:/var/www/hardin-resources:ro
       - ./system/tyler-storm/public:/var/www/tyler-storm:ro
+      - ./system/christmas/public:/var/www/christmas:ro
     ports:
       - "80:80"
       - "443:443"
