@@ -10,3 +10,6 @@
 [submodule "system/christmas"]
 	path = system/christmas
 	url = https://github.com/a-hardin/christmas.git
+[submodule "system/study"]
+	path = system/study
+	url = https://github.com/a-hardin/study.git
