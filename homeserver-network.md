@@ -59,12 +59,11 @@ homeserver_wg_bridge  (10.20.20.0/24)
 
 homeserver_vpn
     Services accessible over WireGuard VPN
-    Containers: wireguard, nextcloud, jellyfin, guacamole, n8n, activepieces,
-                mosquitto, portainer
+    Containers: wireguard, immich_server, jellyfin, guacamole, n8n, mosquitto, portainer
 
 homeserver_lan
     Services accessible from home LAN directly
-    Containers: nextcloud, jellyfin, guacamole, activepieces, mosquitto, portainer
+    Containers: immich_server, jellyfin, guacamole, mosquitto, portainer
 
 homeserver_public
     Future: nginx-proxied public websites (not currently in use)
@@ -83,19 +82,19 @@ homeserver_internal
 |---------|-----------|---------|-------|
 | wireguard | — | wg_bridge (pinned 10.20.20.2) | Client mode, connects to VPS |
 | nginx | 80, 443 | public, internal | Future public sites |
-| immich-server | 2283 | vpn, lan, internal | Photos — replaced nextcloud (8082) |
+| immich-server | 2283 | vpn, lan, internal | Photos |
 | immich-machine-learning | — | internal | Immich search / face recognition |
 | immich-postgres | — | internal | Immich DB (vector extension) |
 | jellyfin | 8096 | vpn, lan, internal | Media server |
 | guacamole | 8080 | vpn, lan, internal | Requires /guacamole/ path |
 | guacd | — | internal | Guacamole backend — internal only |
 | n8n | 5678 | vpn, internal | Automation — VPN only, no LAN |
-| activepieces | 8081 | vpn, lan, internal | Automation |
 | mosquitto | 1883, 9001 | vpn, lan, internal | MQTT broker |
 | portainer | 9000 | vpn, lan | Container management |
+| healthz | 9099 | host network | Watchdog health check — LAN-only by source IP, since the tunnel DNAT forwards every port |
 | mysql (mariadb) | — | internal | Guacamole DB — internal only |
-| postgres | 5432 | internal | n8n + activepieces DB |
-| redis | — | internal | Activepieces cache |
+| postgres | 5432 | internal | n8n, umami, docuseal DB |
+| redis | — | internal | Immich cache |
 
 **Note:** postgres currently has `ports: - "5432:5432"` which exposes it to the LAN.
 This should be changed to `127.0.0.1:5432:5432` unless you actively need direct DB access.
@@ -165,54 +164,31 @@ and `eth0` (Docker bridge toward host). Without this the kernel drops forwarded 
 
 ## Traffic Flow
 
-### External VPN browser → Nextcloud
+### External VPN browser → Jellyfin
 
 ```
 Browser (10.13.13.4)
     → HTTPS → VPS ens3:443
-    → VPS nginx (host mode): proxy_pass http://10.13.13.2:8082
+    → VPS nginx (host mode): proxy_pass http://10.13.13.2:8096
     → VPS host route: 10.13.13.0/24 via 10.20.30.2 (VPS WireGuard container)
     → VPS WireGuard container: eth0 → wg0 FORWARD
     → WireGuard encrypted tunnel → 51.81.33.222:51820 → 192.168.4.201:51820
     → Homeserver WireGuard container receives on wg0
-    → PREROUTING DNAT: dst 10.13.13.2:8082 → 192.168.4.201:8082
-    → MASQUERADE: src 10.13.13.4 → 10.13.13.2 (container)
-    → Packet delivered to host 192.168.4.201:8082
-    → Docker port mapping → Nextcloud container :80
-    → Response: 192.168.4.201 → 10.13.13.2 (WireGuard container)
+    → PREROUTING DNAT: dst 10.13.13.2:8096 → 192.168.4.201:8096
+    → MASQUERADE: src 10.13.13.4 → 10.20.20.2 (container)
+    → Packet delivered to host 192.168.4.201:8096
+    → Docker port mapping → Jellyfin container :8096
+    → Response: 192.168.4.201 → 10.20.20.2 (WireGuard container)
     → Tunnel back to VPS → nginx → browser
 ```
 
-### Home LAN device → Nextcloud (direct)
+### Home LAN device → Jellyfin (direct)
 
 ```
 LAN device (192.168.4.x)
-    → http://192.168.4.201:8082  (or https://nextcloud.h4rdn.com if on VPN)
-    → Docker port mapping → Nextcloud container :80
+    → http://192.168.4.201:8096
+    → Docker port mapping → Jellyfin container :8096
     → Response directly to LAN device
-```
-
----
-
-## Nextcloud Trusted Domains
-
-Nextcloud maintains a whitelist of accepted `Host` headers. Requests from unrecognised
-domains return HTTP 400. These domains must be in the trusted list:
-
-```bash
-docker exec nextcloud php occ config:system:get trusted_domains
-# Should show:
-# 0: 192.168.4.201:8082
-# 1: localhost
-# 2: 10.13.13.1
-# 3: nextcloud.h4rdn.com
-# 4: 10.13.13.2
-```
-
-To add a missing entry:
-```bash
-docker exec nextcloud php occ config:system:set trusted_domains 3 --value="nextcloud.h4rdn.com"
-docker exec nextcloud php occ config:system:set trusted_domains 4 --value="10.13.13.2"
 ```
 
 ---
@@ -283,9 +259,8 @@ No systemd service is needed on the homeserver (unlike the VPS).
 7. `docker compose up -d`
 8. Verify tunnel: `docker exec wireguard wg show` (check for recent handshake)
 9. Run setup script: `bash scripts/setup-hs-wireguard-routing.sh`
-10. Configure Nextcloud trusted domains if needed (setup script will report 400 if required)
-11. Test LAN access: `http://192.168.4.201:8082` (Nextcloud)
-12. Test VPN access: connect WireGuard client, hit `https://nextcloud.h4rdn.com`
+10. Test LAN access: `http://192.168.4.201:8096` (Jellyfin)
+11. Test health: `curl -i http://192.168.4.201:9099/healthz` from the LAN (expect 200)
 
 ---
 

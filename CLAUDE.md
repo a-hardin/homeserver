@@ -79,9 +79,9 @@ SSL terminates at the VPS. The homeserver nginx routes requests by `Host` header
 | jellyfin | 8096 | vpn, lan, internal |
 | guacamole | 8080 | vpn, lan, internal |
 | n8n | 5678 | vpn, internal |
-| activepieces | 8081 | vpn, lan, internal |
 | mosquitto | 1883, 9001 | vpn, lan, internal |
 | portainer | 9000 | vpn, lan |
+| healthz | 9099 | host (LAN-only by source IP; `system/healthz/healthz.toml`) |
 | title-exam | — | public, internal |
 | docuseal | — | public, internal |
 | ocr-api | — | internal |

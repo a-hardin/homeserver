@@ -1,0 +1,75 @@
+# Read on every request: edits take effect without a rebuild or restart (except `listen`).
+listen = "0.0.0.0:9099"
+allow = ["127.0.0.0/8", "192.168.4.0/22"]   # LAN only; tunnel traffic comes from 10.20.20.2
+timeout_secs = 3
+memory_max_percent = 95
+
+# Must be running; a Docker healthcheck reporting "unhealthy" also fails.
+containers = [
+  "nginx", "wireguard", "n8n", "postgres",
+  "immich_server", "immich_postgres", "immich_machine_learning", "redis",
+  "jellyfin", "title-exam", "docuseal", "umami", "ocr-api",
+  "guacamole", "guacd", "mysql", "mosquitto", "hermes",
+]
+
+# Status must be within min_status..max_status (default 200..399). Redirects are not followed.
+[[http]]
+name = "n8n-web"
+url = "http://127.0.0.1:5678/healthz"
+body_contains = '"ok"'
+
+[[http]]
+name = "nginx-web"
+url = "http://127.0.0.1/"
+max_status = 299
+
+[[http]]
+name = "immich-web"
+url = "http://127.0.0.1:2283/api/server/ping"
+body_contains = "pong"
+
+[[http]]
+name = "jellyfin-web"
+url = "http://127.0.0.1:8096/health"
+body_contains = "Healthy"
+
+[[http]]
+name = "guacamole-web"
+url = "http://127.0.0.1:8080/guacamole/"
+
+# Through nginx by Host header: a 502/504 means the app behind nginx is down.
+[[http]]
+name = "title-exam-web"
+url = "http://127.0.0.1/"
+host = "title-exam.h4rdn.com"
+max_status = 499
+
+[[http]]
+name = "docuseal-web"
+url = "http://127.0.0.1/"
+host = "sign.h4rdn.com"
+max_status = 499
+
+[[http]]
+name = "umami-web"
+url = "http://127.0.0.1/api/heartbeat"
+host = "analytics.h4rdn.com"
+max_status = 299
+
+[[tcp]]
+name = "postgres-tcp"
+addr = "127.0.0.1:5432"
+
+[[tcp]]
+name = "mqtt-tcp"
+addr = "127.0.0.1:1883"
+
+# Host paths. mount = true also fails when the disk is not mounted.
+[[disk]]
+path = "/"
+max_percent = 90
+
+[[disk]]
+path = "/media/data_ssd"
+mount = true
+max_percent = 90

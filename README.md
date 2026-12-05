@@ -137,29 +137,15 @@ docker stop $(docker ps -aq) && docker rm $(docker ps -aq) && docker rmi -f $(do
 
 
 ## Immich
-Replaces Nextcloud for photos, at http://192.168.4.201:2283. Before the first deploy, on the server:
+Photos, at http://192.168.4.201:2283. Before the first deploy, on the server:
 ```
 sudo mkdir -p /media/data_ssd/immich/library /media/data_ssd/immich/postgres
 echo "IMMICH_DB_PASSWORD=$(openssl rand -hex 24)" | sudo tee -a /var/www/homeserver/.env
 ```
-Nextcloud's files are mounted read-only at `/mnt/nextcloud`. To show them, add an external library per user in Administration → External Libraries with the path `/mnt/nextcloud/<user>/files`.
+Old photos in `/media/data_ssd/nextcloud` are mounted read-only at `/mnt/nextcloud`. To show them, add an external library per user in Administration → External Libraries with the path `/mnt/nextcloud/<user>/files`.
 
-## Nextcloud
-Commented out of `docker-compose.yaml`; the container keeps running until `docker stop nextcloud`.
-
-user is db user not root
-password is db pass not root pass
-
-
-create a new user like alanh and sym link it to alan directory
-docker exec -it nextclound /bin/bash
-remove newly created user folder
-rm -R alanh/
-ln -s /var/www/html/alan/ /var/www/html/alanh
-chown -h www-data:www-data alanh
-
-then scan folders so the database will recognize them 
-/var/www/html# php occ files:scan --all
+## Health check
+`http://192.168.4.201:9099/healthz` (LAN only) returns 200, or 503 with a `failed` list. Checks are in `system/healthz/healthz.toml` and take effect on the next request. After changing the Rust code: `docker compose up -d --build healthz`.
 
 
 ## Networking

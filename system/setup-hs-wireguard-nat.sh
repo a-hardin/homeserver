@@ -232,19 +232,17 @@ echo "  Testing from inside WireGuard container (simulates VPS tunnel traffic)..
 echo ""
 
 declare -A SERVICES
-SERVICES["nextcloud"]="${HOMESERVER_LAN_IP}:8082"
 SERVICES["guacamole"]="${HOMESERVER_LAN_IP}:8080/guacamole/"
 SERVICES["n8n"]="${HOMESERVER_LAN_IP}:5678"
 SERVICES["home-portainer"]="${HOMESERVER_LAN_IP}:9000"
 
 declare -A DOMAINS
-DOMAINS["nextcloud"]="${NEXTCLOUD_DOMAIN:-nextcloud.h4rdn.com}"
 DOMAINS["guacamole"]="${GUACAMOLE_DOMAIN:-guacamole.h4rdn.com}"
 DOMAINS["n8n"]="${N8N_DOMAIN:-n8n.h4rdn.com}"
 DOMAINS["home-portainer"]="${HOME_PORTAINER_DOMAIN:-home-portainer.h4rdn.com}"
 
 ALL_PASS=true
-for service in nextcloud guacamole n8n home-portainer; do
+for service in guacamole n8n home-portainer; do
     url="http://${SERVICES[$service]}"
     domain="${DOMAINS[$service]}"
     code=$(docker exec "${WG_CONTAINER}" \
@@ -257,9 +255,6 @@ for service in nextcloud guacamole n8n home-portainer; do
         ALL_PASS=false
     elif [[ "${code}" =~ ^[23] ]]; then
         echo "  OK    ${service}: ${code}"
-    elif [[ "${code}" == "400" ]]; then
-        echo "  WARN  ${service}: 400 — likely trusted_domains not configured (see below)"
-        ALL_PASS=false
     else
         echo "  WARN  ${service}: ${code}"
     fi
@@ -276,14 +271,9 @@ if [[ "${ALL_PASS}" == "true" ]]; then
     echo ""
     echo "  Verify from VPS after this is done:"
     echo "    docker exec wireguard curl -s -o /dev/null -w '%{http_code}' \\"
-    echo "      -H 'Host: nextcloud.h4rdn.com' http://${HOMESERVER_WG_IP}:8082"
+    echo "      http://${HOMESERVER_WG_IP}:8080/guacamole/"
 else
     echo "  Some services failed. Common fixes:"
-    echo ""
-    echo "  Nextcloud 400 (trusted_domains):"
-    echo "    docker exec nextcloud php occ config:system:get trusted_domains"
-    echo "    docker exec nextcloud php occ config:system:set trusted_domains 3 --value=nextcloud.h4rdn.com"
-    echo "    docker exec nextcloud php occ config:system:set trusted_domains 4 --value=${HOMESERVER_WG_IP}"
     echo ""
     echo "  Service not running:"
     echo "    docker ps --format 'table {{.Names}}\t{{.Ports}}'"

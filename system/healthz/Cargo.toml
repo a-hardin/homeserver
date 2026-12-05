@@ -1,0 +1,17 @@
+[package]
+name = "healthz"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+futures = { version = "0.3", default-features = false, features = ["std"] }
+libc = "0.2"
+reqwest = { version = "0.12", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "fs"] }
+toml = "0.8"
+
+[profile.release]
+strip = true

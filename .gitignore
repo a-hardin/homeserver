@@ -20,6 +20,8 @@ system/hermes/*/*
 !system/hermes/*/.env.example
 !system/hermes/*/SOUL.md
 
+/system/healthz/target/
+
 # Runtime data and secrets created on the server
 /cache/
 /system/portainer/
